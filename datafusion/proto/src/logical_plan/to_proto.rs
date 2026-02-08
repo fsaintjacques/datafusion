@@ -576,6 +576,7 @@ pub fn serialize_expr(
             })),
         },
         Expr::ScalarSubquery(_)
+        | Expr::ArraySubquery(_)
         | Expr::InSubquery(_)
         | Expr::Exists { .. }
         | Expr::SetComparison(_)

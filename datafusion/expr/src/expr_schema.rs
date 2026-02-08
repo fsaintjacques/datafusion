@@ -174,6 +174,13 @@ impl ExprSchemable for Expr {
             Expr::ScalarSubquery(subquery) => {
                 Ok(subquery.subquery.schema().field(0).data_type().clone())
             }
+            Expr::ArraySubquery(subquery) => {
+                let inner_type =
+                    subquery.subquery.schema().field(0).data_type().clone();
+                Ok(DataType::List(Arc::new(Field::new(
+                    "item", inner_type, true,
+                ))))
+            }
             Expr::BinaryExpr(BinaryExpr { left, right, op }) => BinaryTypeCoercer::new(
                 &left.get_type(schema)?,
                 op,
@@ -335,6 +342,7 @@ impl ExprSchemable for Expr {
             Expr::ScalarSubquery(subquery) => {
                 Ok(subquery.subquery.schema().field(0).is_nullable())
             }
+            Expr::ArraySubquery(_) => Ok(false),
             Expr::BinaryExpr(BinaryExpr { left, right, .. }) => {
                 Ok(left.nullable(input_schema)? || right.nullable(input_schema)?)
             }
@@ -472,6 +480,19 @@ impl ExprSchemable for Expr {
             }
             Expr::ScalarSubquery(subquery) => {
                 Ok(Arc::clone(&subquery.subquery.schema().fields()[0]))
+            }
+            Expr::ArraySubquery(subquery) => {
+                let inner_field = &subquery.subquery.schema().fields()[0];
+                let array_type = DataType::List(Arc::new(Field::new(
+                    "item",
+                    inner_field.data_type().clone(),
+                    true,
+                )));
+                Ok(Arc::new(Field::new(
+                    inner_field.name(),
+                    array_type,
+                    false,
+                )))
             }
             Expr::BinaryExpr(BinaryExpr { left, right, op }) => {
                 let (left_field, right_field) =
@@ -612,6 +633,9 @@ impl ExprSchemable for Expr {
             match self {
                 Expr::ScalarSubquery(subquery) => {
                     Ok(Expr::ScalarSubquery(cast_subquery(subquery, cast_to_type)?))
+                }
+                Expr::ArraySubquery(subquery) => {
+                    Ok(Expr::ArraySubquery(cast_subquery(subquery, cast_to_type)?))
                 }
                 _ => Ok(Expr::Cast(Cast::new(Box::new(self), cast_to_type.clone()))),
             }

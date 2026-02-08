@@ -679,7 +679,7 @@ fn outer_columns<'a>(expr: &'a Expr, columns: &mut HashSet<&'a Column>) {
             Expr::OuterReferenceColumn(_, col) => {
                 columns.insert(col);
             }
-            Expr::ScalarSubquery(subquery) => {
+            Expr::ScalarSubquery(subquery) | Expr::ArraySubquery(subquery) => {
                 outer_columns_helper_multi(&subquery.outer_ref_columns, columns);
             }
             Expr::Exists(exists) => {
@@ -899,7 +899,7 @@ fn plan_contains_other_subqueries(plan: &LogicalPlan, cte_name: &str) -> bool {
 
 fn expr_contains_subquery(expr: &Expr) -> bool {
     expr.exists(|e| match e {
-        Expr::ScalarSubquery(_) | Expr::Exists(_) | Expr::InSubquery(_) => Ok(true),
+        Expr::ScalarSubquery(_) | Expr::ArraySubquery(_) | Expr::Exists(_) | Expr::InSubquery(_) => Ok(true),
         _ => Ok(false),
     })
     // Safe unwrap since we are doing a simple boolean check

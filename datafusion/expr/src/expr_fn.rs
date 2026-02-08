@@ -311,6 +311,16 @@ pub fn scalar_subquery(subquery: Arc<LogicalPlan>) -> Expr {
     })
 }
 
+/// Create an array subquery expression
+pub fn array_subquery(subquery: Arc<LogicalPlan>) -> Expr {
+    let outer_ref_columns = subquery.all_out_ref_exprs();
+    Expr::ArraySubquery(Subquery {
+        subquery,
+        outer_ref_columns,
+        spans: Spans::new(),
+    })
+}
+
 /// Create a grouping set
 pub fn grouping_set(exprs: Vec<Vec<Expr>>) -> Expr {
     Expr::GroupingSet(GroupingSet::GroupingSets(exprs))

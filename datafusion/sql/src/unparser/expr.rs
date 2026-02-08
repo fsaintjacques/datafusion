@@ -375,6 +375,27 @@ impl Unparser<'_> {
                 };
                 Ok(ast::Expr::Subquery(sub_query))
             }
+            Expr::ArraySubquery(subq) => {
+                let sub_statement = self.plan_to_sql(subq.subquery.as_ref())?;
+                let sub_query = if let ast::Statement::Query(inner_query) = sub_statement
+                {
+                    inner_query
+                } else {
+                    return plan_err!(
+                        "Subquery must be a Query, but found {sub_statement:?}"
+                    );
+                };
+                Ok(ast::Expr::Function(Function {
+                    name: ObjectName::from(vec![Ident::new("ARRAY")]),
+                    args: ast::FunctionArguments::Subquery(sub_query),
+                    filter: None,
+                    null_treatment: None,
+                    over: None,
+                    within_group: vec![],
+                    parameters: ast::FunctionArguments::None,
+                    uses_odbc_syntax: false,
+                }))
+            }
             Expr::InSubquery(insubq) => {
                 let inexpr = Box::new(self.expr_to_sql_inner(insubq.expr.as_ref())?);
                 let sub_statement =

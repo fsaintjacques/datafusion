@@ -457,6 +457,19 @@ impl TreeNodeRewriter for TypeCoercionRewriter<'_> {
                     spans,
                 })))
             }
+            Expr::ArraySubquery(Subquery {
+                subquery,
+                outer_ref_columns,
+                spans,
+            }) => {
+                let new_plan =
+                    analyze_internal(self.schema, Arc::unwrap_or_clone(subquery))?.data;
+                Ok(Transformed::yes(Expr::ArraySubquery(Subquery {
+                    subquery: Arc::new(new_plan),
+                    outer_ref_columns,
+                    spans,
+                })))
+            }
             Expr::Exists(Exists { subquery, negated }) => {
                 let new_plan = analyze_internal(
                     self.schema,

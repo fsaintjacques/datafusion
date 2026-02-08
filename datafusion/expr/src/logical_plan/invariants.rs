@@ -82,7 +82,8 @@ fn assert_valid_extension_nodes(plan: &LogicalPlan, check: InvariantLevel) -> Re
                     Expr::Exists(Exists { subquery, .. })
                     | Expr::InSubquery(InSubquery { subquery, .. })
                     | Expr::SetComparison(SetComparison { subquery, .. })
-                    | Expr::ScalarSubquery(subquery) => {
+                    | Expr::ScalarSubquery(subquery)
+                    | Expr::ArraySubquery(subquery) => {
                         assert_valid_extension_nodes(&subquery.subquery, check)?;
                     }
                     _ => {}
@@ -135,7 +136,8 @@ fn assert_subqueries_are_valid(plan: &LogicalPlan) -> Result<()> {
                     Expr::Exists(Exists { subquery, .. })
                     | Expr::InSubquery(InSubquery { subquery, .. })
                     | Expr::SetComparison(SetComparison { subquery, .. })
-                    | Expr::ScalarSubquery(subquery) => {
+                    | Expr::ScalarSubquery(subquery)
+                    | Expr::ArraySubquery(subquery) => {
                         check_subquery_expr(plan, &subquery.subquery, expr)?;
                     }
                     _ => {}
@@ -244,6 +246,16 @@ pub fn check_subquery_expr(
                     .field_names()
                     .join(", ")
             );
+        }
+        if let Expr::ArraySubquery(subquery) = expr {
+            // ArraySubquery should only return one column
+            if subquery.subquery.schema().fields().len() > 1 {
+                return plan_err!(
+                    "Array subquery should only return one column, but found {}: {}",
+                    subquery.subquery.schema().fields().len(),
+                    subquery.subquery.schema().field_names().join(", ")
+                );
+            }
         }
         match outer_plan {
             LogicalPlan::Projection(_)

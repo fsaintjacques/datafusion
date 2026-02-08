@@ -639,6 +639,7 @@ impl ConstEvaluator {
             | Expr::InSubquery(_)
             | Expr::SetComparison(_)
             | Expr::ScalarSubquery(_)
+            | Expr::ArraySubquery(_)
             | Expr::WindowFunction { .. }
             | Expr::GroupingSet(_)
             | Expr::Wildcard { .. }

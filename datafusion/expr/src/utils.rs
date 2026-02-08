@@ -314,6 +314,7 @@ pub fn expr_to_columns(expr: &Expr, accum: &mut HashSet<Column>) -> Result<()> {
             | Expr::InSubquery(_)
             | Expr::SetComparison(_)
             | Expr::ScalarSubquery(_)
+            | Expr::ArraySubquery(_)
             | Expr::Wildcard { .. }
             | Expr::Placeholder(_)
             | Expr::OuterReferenceColumn { .. } => {}

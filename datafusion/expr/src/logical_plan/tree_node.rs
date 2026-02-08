@@ -820,7 +820,8 @@ impl LogicalPlan {
                 Expr::Exists(Exists { subquery, .. })
                 | Expr::InSubquery(InSubquery { subquery, .. })
                 | Expr::SetComparison(SetComparison { subquery, .. })
-                | Expr::ScalarSubquery(subquery) => {
+                | Expr::ScalarSubquery(subquery)
+                | Expr::ArraySubquery(subquery) => {
                     // use a synthetic plan so the collector sees a
                     // LogicalPlan::Subquery (even though it is
                     // actually a Subquery alias)
@@ -881,6 +882,13 @@ impl LogicalPlan {
                     .map_data(|s| match s {
                         LogicalPlan::Subquery(subquery) => {
                             Ok(Expr::ScalarSubquery(subquery))
+                        }
+                        _ => internal_err!("Transformation should return Subquery"),
+                    }),
+                Expr::ArraySubquery(subquery) => f(LogicalPlan::Subquery(subquery))?
+                    .map_data(|s| match s {
+                        LogicalPlan::Subquery(subquery) => {
+                            Ok(Expr::ArraySubquery(subquery))
                         }
                         _ => internal_err!("Transformation should return Subquery"),
                     }),

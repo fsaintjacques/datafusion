@@ -77,6 +77,7 @@ impl TreeNode for Expr {
             | Expr::Literal(_, _)
             | Expr::Exists { .. }
             | Expr::ScalarSubquery(_)
+            | Expr::ArraySubquery(_)
             | Expr::Wildcard { .. }
             | Expr::Placeholder(_) => Ok(TreeNodeRecursion::Continue),
             Expr::BinaryExpr(BinaryExpr { left, right, .. }) => {
@@ -127,6 +128,7 @@ impl TreeNode for Expr {
             | Expr::OuterReferenceColumn(_, _)
             | Expr::Exists { .. }
             | Expr::ScalarSubquery(_)
+            | Expr::ArraySubquery(_)
             | Expr::ScalarVariable(_, _)
             | Expr::Literal(_, _) => Transformed::no(self),
             Expr::SetComparison(SetComparison {

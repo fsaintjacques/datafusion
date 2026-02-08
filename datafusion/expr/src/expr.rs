@@ -378,6 +378,9 @@ pub enum Expr {
     SetComparison(SetComparison),
     /// Scalar subquery
     ScalarSubquery(Subquery),
+    /// Array subquery — collects subquery result rows into an array.
+    /// Used for `ARRAY(SELECT ...)` syntax.
+    ArraySubquery(Subquery),
     /// Represents a reference to all available fields in a specific schema,
     /// with an optional (schema) qualifier.
     ///
@@ -1588,6 +1591,7 @@ impl Expr {
             Expr::Placeholder(_) => "Placeholder",
             Expr::ScalarFunction(..) => "ScalarFunction",
             Expr::ScalarSubquery { .. } => "ScalarSubquery",
+            Expr::ArraySubquery { .. } => "ArraySubquery",
             Expr::ScalarVariable(..) => "ScalarVariable",
             Expr::TryCast { .. } => "TryCast",
             Expr::WindowFunction { .. } => "WindowFunction",
@@ -1804,7 +1808,7 @@ impl Expr {
                 // f_down: skip subqueries.  Check in f_down to avoid recursing into them
                 let recursion = if matches!(
                     expr,
-                    Expr::Exists { .. } | Expr::ScalarSubquery(_) | Expr::InSubquery(_)
+                    Expr::Exists { .. } | Expr::ScalarSubquery(_) | Expr::ArraySubquery(_) | Expr::InSubquery(_)
                 ) {
                     // Subqueries could contain aliases so don't recurse into those
                     TreeNodeRecursion::Jump
@@ -2138,6 +2142,7 @@ impl Expr {
             | Expr::IsUnknown(..)
             | Expr::Like(..)
             | Expr::ScalarSubquery(..)
+            | Expr::ArraySubquery(..)
             | Expr::ScalarVariable(_, _)
             | Expr::SimilarTo(..)
             | Expr::Not(..)
@@ -2494,6 +2499,10 @@ impl NormalizeEq for Expr {
                 Expr::ScalarSubquery(other_subquery),
             ) => self_subquery.normalize_eq(other_subquery),
             (
+                Expr::ArraySubquery(self_subquery),
+                Expr::ArraySubquery(other_subquery),
+            ) => self_subquery.normalize_eq(other_subquery),
+            (
                 Expr::GroupingSet(GroupingSet::Rollup(self_exprs)),
                 Expr::GroupingSet(GroupingSet::Rollup(other_exprs)),
             )
@@ -2732,6 +2741,9 @@ impl HashNode for Expr {
                 quantifier.hash(state);
             }
             Expr::ScalarSubquery(subquery) => {
+                subquery.hash(state);
+            }
+            Expr::ArraySubquery(subquery) => {
                 subquery.hash(state);
             }
             #[expect(deprecated)]
@@ -2973,6 +2985,9 @@ impl Display for SchemaDisplay<'_> {
                 }
             }
             Expr::ScalarSubquery(Subquery { subquery, .. }) => {
+                write!(f, "{}", subquery.schema().field(0).name())
+            }
+            Expr::ArraySubquery(Subquery { subquery, .. }) => {
                 write!(f, "{}", subquery.schema().field(0).name())
             }
             Expr::SimilarTo(Like {
@@ -3409,6 +3424,7 @@ impl Display for Expr {
                 quantifier,
             }) => write!(f, "{expr} {op} {quantifier} ({subquery:?})"),
             Expr::ScalarSubquery(subquery) => write!(f, "({subquery:?})"),
+            Expr::ArraySubquery(subquery) => write!(f, "ARRAY ({subquery:?})"),
             Expr::BinaryExpr(expr) => write!(f, "{expr}"),
             Expr::ScalarFunction(fun) => {
                 fmt_function(f, fun.name(), false, &fun.args, true)
