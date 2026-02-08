@@ -3630,6 +3630,79 @@ fn scalar_subquery_reference_outer_field() {
 }
 
 #[test]
+fn array_subquery_non_correlated() {
+    let sql = "SELECT ARRAY(SELECT id FROM person WHERE person.age > 10)";
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(
+        plan,
+        @r"
+    Projection: ARRAY (<subquery>)
+      Subquery:
+        Projection: person.id
+          Filter: person.age > Int64(10)
+            TableScan: person
+      EmptyRelation: rows=1
+    "
+    );
+}
+
+#[test]
+fn array_subquery_correlated_filter() {
+    // Filter: keep only elements matching a condition
+    let sql = r#"SELECT ARRAY(SELECT e.elem FROM UNNEST("array"."left") AS e(elem) WHERE e.elem > 1) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_transform() {
+    // Map/Transform: apply an expression to each element
+    let sql = r#"SELECT ARRAY(SELECT e.elem * 10 FROM UNNEST("array"."left") AS e(elem)) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_sort() {
+    // Sort: reorder elements
+    let sql = r#"SELECT ARRAY(SELECT e.elem FROM UNNEST("array"."left") AS e(elem) ORDER BY e.elem DESC) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_distinct() {
+    // Distinct: deduplicate elements
+    let sql = r#"SELECT ARRAY(SELECT DISTINCT e.elem FROM UNNEST("array"."left") AS e(elem)) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_limit() {
+    // Limit: take first N elements
+    let sql = r#"SELECT ARRAY(SELECT e.elem FROM UNNEST("array"."left") AS e(elem) LIMIT 3) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_cross_product() {
+    // Cross-product: combine elements from two arrays
+    let sql = r#"SELECT ARRAY(SELECT l.elem * r.elem FROM UNNEST("array"."left") AS l(elem), UNNEST("array"."right") AS r(elem)) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
+fn array_subquery_correlated_group_by() {
+    // GROUP BY reshape: aggregate within the array subquery
+    let sql = r#"SELECT ARRAY(SELECT e.elem % 2 FROM UNNEST("array"."left") AS e(elem) GROUP BY e.elem % 2) FROM "array""#;
+    let plan = logical_plan(sql).unwrap();
+    assert_snapshot!(plan);
+}
+
+#[test]
 fn aggregate_with_rollup() {
     let sql =
         "SELECT id, state, age, count(*) FROM person GROUP BY id, ROLLUP (state, age)";

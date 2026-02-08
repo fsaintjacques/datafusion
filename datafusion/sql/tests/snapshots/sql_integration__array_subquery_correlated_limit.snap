@@ -1,0 +1,16 @@
+---
+source: datafusion/sql/tests/sql_integration.rs
+expression: plan
+---
+Projection: ARRAY (<subquery>)
+  Subquery:
+    Limit: skip=0, fetch=3
+      Projection: e.elem
+        SubqueryAlias: e
+          Subquery:
+            Projection: UNNEST(outer_ref(array.left)) AS elem
+              Projection: __unnest_placeholder(outer_ref(array.left),depth=1) AS UNNEST(outer_ref(array.left))
+                Unnest: lists[__unnest_placeholder(outer_ref(array.left))|depth=1] structs[]
+                  Projection: outer_ref(array.left) AS __unnest_placeholder(outer_ref(array.left))
+                    EmptyRelation: rows=1
+  TableScan: array

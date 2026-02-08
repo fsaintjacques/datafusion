@@ -163,6 +163,32 @@ impl<S: ContextProvider> SqlToRel<'_, S> {
         diagnostic
     }
 
+    pub(super) fn parse_array_subquery(
+        &self,
+        subquery: Query,
+        input_schema: &DFSchema,
+        planner_context: &mut PlannerContext,
+    ) -> Result<Expr> {
+        let old_outer_query_schema =
+            planner_context.set_outer_query_schema(Some(input_schema.clone().into()));
+        let sub_plan = self.query_to_plan(subquery, planner_context)?;
+        let outer_ref_columns = sub_plan.all_out_ref_exprs();
+        planner_context.set_outer_query_schema(old_outer_query_schema);
+
+        self.validate_single_column(
+            &sub_plan,
+            &Spans::new(),
+            "Too many columns! ARRAY subquery should only return one column",
+            "Select only one column in the ARRAY subquery",
+        )?;
+
+        Ok(Expr::ArraySubquery(Subquery {
+            subquery: Arc::new(sub_plan),
+            outer_ref_columns,
+            spans: Spans::new(),
+        }))
+    }
+
     pub(super) fn parse_set_comparison_subquery(
         &self,
         left_expr: SQLExpr,

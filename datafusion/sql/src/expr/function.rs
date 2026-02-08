@@ -228,6 +228,22 @@ impl<S: ContextProvider> SqlToRel<'_, S> {
         schema: &DFSchema,
         planner_context: &mut PlannerContext,
     ) -> Result<Expr> {
+        // Intercept ARRAY(SELECT ...) syntax: a function named "array" with a
+        // subquery argument is an array subquery constructor, not a regular
+        // function call.
+        if let FunctionArguments::Subquery(query) = &function.args {
+            let name = function.name.0.first().and_then(|p| p.as_ident());
+            if function.name.0.len() == 1
+                && name.is_some_and(|id| id.value.eq_ignore_ascii_case("array"))
+            {
+                return self.parse_array_subquery(
+                    *query.clone(),
+                    schema,
+                    planner_context,
+                );
+            }
+        }
+
         let function_args = FunctionArgs::try_new(function)?;
         let FunctionArgs {
             name: object_name,
