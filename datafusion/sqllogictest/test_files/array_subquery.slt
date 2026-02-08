@@ -1,0 +1,52 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Tests for ARRAY(SELECT ...) subquery syntax
+
+# Non-correlated array subquery: collect column into array
+query ?
+SELECT ARRAY(SELECT column1 FROM (VALUES (3), (1), (2)))
+----
+[3, 1, 2]
+
+# Non-correlated array subquery with filter
+query ?
+SELECT ARRAY(SELECT column1 FROM (VALUES (1), (2), (3), (4)) WHERE column1 > 2)
+----
+[3, 4]
+
+# Non-correlated array subquery with LIMIT
+query ?
+SELECT ARRAY(SELECT column1 FROM (VALUES (1), (2), (3)) LIMIT 2)
+----
+[1, 2]
+
+# Non-correlated array subquery returning empty result returns NULL
+# (array_agg over empty set returns NULL)
+query ?
+SELECT ARRAY(SELECT column1 FROM (VALUES (1), (2)) WHERE column1 > 10)
+----
+NULL
+
+# Non-correlated array subquery with expression transform
+query ?
+SELECT ARRAY(SELECT column1 * 10 FROM (VALUES (1), (2), (3)))
+----
+[10, 20, 30]
+
+# TODO: ORDER BY inside ARRAY subquery is not yet preserved through array_agg rewrite
+# TODO: DISTINCT ordering is non-deterministic
